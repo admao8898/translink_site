@@ -1,108 +1,134 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Threading;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using OpenQA.Selenium;
 using TranslinkSite.Pages;
 using TranslinkSite.Locators;
-using TranslinkSite.HelperFunctions;
-using Assert = Microsoft.VisualStudio.TestTools.UnitTesting.Assert;
 
 namespace TranslinkSite.TestCases
 {
-    using Microsoft.VisualStudio.TestTools.UnitTesting;
-    using OpenQA.Selenium;
-    using System.Linq;
-
+    [TestFixture]
+    [Parallelizable(ParallelScope.All)]
+    [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
     public class FeedbackTest : UITestFixture
     {
-        [TestCase(), Order(1)]
+        [Test]
         public void FeedbackLink()
         {
-            FeedbackPage feedbackPage = new FeedbackPage(driver);
-            FeedbackPageLocators feedbackPageLocators = new FeedbackPageLocators();
+            FeedbackPage feedbackPage = new(driver);
 
             feedbackPage.ClickContactLink();
             feedbackPage.ClickShareYourThoughtsLink();
 
-            // URL check
-            StringAssert.Contains(driver.Url, "feedback", "This is not the Feedback page");
-
-            // Verify page descriptions 
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.feedbackDescription, feedbackPageLocators.feedbackDescriptFailMsg);
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.dropDownTitle, feedbackPageLocators.dropDownTitleFailMsg);
+            VerifyFeedbackPage();
         }
 
-        [TestCase(), Order(2), Category("Smoke")]
+        [Test]
+        [Category("Smoke")]
         public void FeedbackSiteURL()
         {
-            FeedbackPage feedbackPage = new FeedbackPage(driver);
-            FeedbackPageLocators feedbackPageLocators = new FeedbackPageLocators();
+            FeedbackPage feedbackPage = new(driver);
+
             feedbackPage.GoToFeedbackSiteURL();
 
-            // URL check
-            StringAssert.Contains(driver.Url, "translink.ca/feedback", "This is not the Feedback page");
-
-            // Verify page descriptions
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.feedbackDescription, feedbackPageLocators.feedbackDescriptFailMsg);
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.dropDownTitle, feedbackPageLocators.dropDownTitleFailMsg);
+            VerifyFeedbackPage();
         }
 
-        [TestCase(), Order(3), Category("Smoke")]
+        [Test]
+        [Category("Smoke")]
         public void FeedbackVerifyDropdownOptions()
         {
-            FeedbackPage feedbackPage = new FeedbackPage(driver);
-            FeedbackPageLocators feedbackPageLocators = new FeedbackPageLocators();
+            FeedbackPage feedbackPage = new(driver);
 
             feedbackPage.ClickContactLink();
             feedbackPage.ClickShareYourThoughtsLink();
 
-            // URL check
-            StringAssert.Contains(driver.Url, "feedback", "This is not the Feedback page");
+            Assert.That(
+                driver.Url,
+                Does.Contain("feedback"),
+                "This is not the Feedback page.");
 
-            string[] dropList = { "", "LostPropertyFeedback", "BusFeedback", "SkyTrainFeedback", "SeaBusFeedback",
-            "WestCoastExpressFeedback", "HandyDARTFeedback", "HandyDARTTaxiFeedback", "WebAndTechnicalFeedback", "OtherFeedback" };
-            feedbackPage.VerifyAllDropdownOptions(dropList);
+            string[] expectedDropdownOptions =
+            {
+                "",
+                "LostPropertyFeedback",
+                "BusFeedback",
+                "SkyTrainFeedback",
+                "SeaBusFeedback",
+                "WestCoastExpressFeedback",
+                "HandyDARTFeedback",
+                "HandyDARTTaxiFeedback",
+                "WebAndTechnicalFeedback",
+                "OtherFeedback"
+            };
+
+            feedbackPage.VerifyAllDropdownOptions(
+                expectedDropdownOptions);
         }
 
-        [TestCase("Bus"), Order(4)]
+        [TestCase("Bus")]
         [TestCase("SkyTrain")]
         public void FeedbackNoInput(string feedbackType)
         {
-            FeedbackPage feedbackPage = new FeedbackPage(driver);
-            FeedbackPageLocators feedbackPageLocators = new FeedbackPageLocators();
+            FeedbackPage feedbackPage = new(driver);
+            FeedbackPageLocators locators = new();
 
             feedbackPage.GoToFeedbackSiteURL();
             feedbackPage.SelectTypeofFeedback(feedbackType);
 
+            string pageText =
+                driver.FindElement(By.TagName("body")).Text;
+
+            // Verify feedback-specific fields
             switch (feedbackType)
             {
                 case "Bus":
-                    StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.routeNumberLegend, feedbackPageLocators.routeNumberLegendFailMsg);
+                    Assert.That(
+                        pageText,
+                        Does.Contain(locators.routeNumberLegend),
+                        locators.routeNumberLegendFailMsg);
                     break;
 
                 case "SkyTrain":
-                    StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.skytrainLineLegend, feedbackPageLocators.skytrainLineLegendFailMsg);
+                    Assert.That(
+                        pageText,
+                        Does.Contain(locators.skytrainLineLegend),
+                        locators.skytrainLineLegendFailMsg);
                     break;
             }
 
+            // Submit an incomplete feedback form
             feedbackPage.ClickSubmitButton(feedbackType);
 
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.detailsRequiredFieldMsg, feedbackPageLocators.detailRequiredFieldFailMsg);
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.nameRequiredFieldMsg, feedbackPageLocators.nameRequiredFieldFailMsg);
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, feedbackPageLocators.emailRequiredFieldMsg, feedbackPageLocators.emailRequiredFieldFailMsg);
+            VerifyRequiredFieldMessages();
         }
 
-        [TestCase("Bus", "random", "R5", null, null, null, "-7", "-3", "6041234567"), Order(5)]
-        [TestCase("SkyTrain", "name", null, "CanLine", "CanLineWaterfront", "Bridgeport", "0", "2", "7781234567"), Category("Smoke")]
-        public void FeedbackTypePartialFilled(string feedbackType, string name, string routeNumber, string skytrainLine,
-            string skytrainlineDirection, string station, string day, string time, string phoneNumber)
+        [TestCase(
+            "Bus", "random", "R5",
+            null, null, null,
+            "-7", "-3", "6041234567")]
+
+        [TestCase(
+            "SkyTrain", "name", null,
+            "CanLine", "CanLineWaterfront", "Bridgeport",
+            "0", "2", "7781234567",
+            Category = "Smoke")]
+
+        public void FeedbackTypePartialFilled(
+            string feedbackType,
+            string name,
+            string routeNumber,
+            string skytrainLine,
+            string skytrainLineDirection,
+            string station,
+            string day,
+            string time,
+            string phoneNumber)
         {
-            FeedbackPage feedbackPage = new FeedbackPage(driver);
+            FeedbackPage feedbackPage = new(driver);
+
             feedbackPage.GoToFeedbackSiteURL();
             feedbackPage.SelectTypeofFeedback(feedbackType);
 
+            // Enter feedback-specific information
             switch (feedbackType)
             {
                 case "Bus":
@@ -111,47 +137,101 @@ namespace TranslinkSite.TestCases
 
                 case "SkyTrain":
                     feedbackPage.EnterSkytrainLine(skytrainLine);
-                    feedbackPage.ClickSkytrainLineDirection(skytrainlineDirection);
-                    feedbackPage.SelectSkyTrainStation(skytrainlineDirection, station);
+                    feedbackPage.ClickSkytrainLineDirection(
+                        skytrainLineDirection);
+                    feedbackPage.SelectSkyTrainStation(
+                        skytrainLineDirection, station);
                     break;
             }
 
+            // Enter common feedback information
             feedbackPage.EnterFirstName(name, feedbackType);
             feedbackPage.EnterIncidentDate(day, feedbackType);
             feedbackPage.EnterIncidentTime(time, feedbackType);
             feedbackPage.EnterPhoneNumber(phoneNumber, feedbackType);
+
+            // Verify response choice interactions
             feedbackPage.EnterResponseChoice("no", feedbackType);
             feedbackPage.EnterResponseChoice("yes", feedbackType);
+
+            // Submit an incomplete feedback form
             feedbackPage.ClickSubmitButton(feedbackType);
         }
 
-        [TestCase("CanLine", "CanLineWaterfront", "King Edward"), Order(6)]
+        [TestCase("CanLine", "CanLineWaterfront", "King Edward")]
         [TestCase("CanLine", "CanLineRichmond", "Lansdowne")]
         [TestCase("ExpoLine", "ExpLineKingGeorge", "Edmonds")]
         [TestCase("ExpoLine", "ExpLineWaterfront", "Stadium-Chinatown")]
         [TestCase("ExpoLine", "ExpLineProWayUni", "Main Street-Science World")]
-        public void FeedbackSTLineDirectionTests(string skytrainLine, string sktyrainlineDirection, string station)
+        public void FeedbackSTLineDirectionTests(
+            string skytrainLine,
+            string skytrainLineDirection,
+            string station)
         {
-            FeedbackPage feedbackPage = new FeedbackPage(driver);
+            FeedbackPage feedbackPage = new(driver);
+
             feedbackPage.GoToFeedbackSiteURL();
             feedbackPage.SelectTypeofFeedback("SkyTrain");
+
             feedbackPage.EnterSkytrainLine(skytrainLine);
-            feedbackPage.ClickSkytrainLineDirection(sktyrainlineDirection);
-            feedbackPage.SelectSkyTrainStation(sktyrainlineDirection, station);
+            feedbackPage.ClickSkytrainLineDirection(
+                skytrainLineDirection);
+            feedbackPage.SelectSkyTrainStation(
+                skytrainLineDirection, station);
+
             feedbackPage.TakeScreenShotForm();
         }
+
+        private void VerifyFeedbackPage()
+        {
+            FeedbackPageLocators locators = new();
+
+            string pageText =
+                driver.FindElement(By.TagName("body")).Text;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    driver.Url,
+                    Does.Contain("translink.ca/feedback"),
+                    "This is not the Feedback page.");
+
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.feedbackDescription),
+                    locators.feedbackDescriptFailMsg);
+
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.dropDownTitle),
+                    locators.dropDownTitleFailMsg);
+            });
+        }
+
+        private void VerifyRequiredFieldMessages()
+        {
+            FeedbackPageLocators locators = new();
+
+            string pageText =
+                driver.FindElement(By.TagName("body")).Text;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.detailsRequiredFieldMsg),
+                    locators.detailRequiredFieldFailMsg);
+
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.nameRequiredFieldMsg),
+                    locators.nameRequiredFieldFailMsg);
+
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.emailRequiredFieldMsg),
+                    locators.emailRequiredFieldFailMsg);
+            });
+        }
     }
-
-
-    //[TestCase("green"), Order(7)]
-    ////[TestCase("yellow")]
-    ////[TestCase("orange")]
-    ////[TestCase(null)]
-    //public void FeedbackHighlighting(string highLightColour)
-    //{
-    //    FeedbackPage feedbackPage = new FeedbackPage(driver);
-    //    feedbackPage.GoToFeedbackSiteURL();
-    //    feedbackPage.HightlightText(highLightColour);
-    //    //Thread.Sleep(2000); 
-    //}
 }

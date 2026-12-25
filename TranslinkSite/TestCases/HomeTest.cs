@@ -1,61 +1,72 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
-using NUnit.Framework;
+﻿using NUnit.Framework;
 using OpenQA.Selenium;
 using TranslinkSite.Locators;
 using TranslinkSite.Pages;
 
 namespace TranslinkSite.TestCases
 {
+    [TestFixture]
+    [Parallelizable(ParallelScope.All)]
+    [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
     public class HomeTest : UITestFixture
     {
-        [TestCase(), Category("Smoke"), Order(1)]
+        [Test]
+        [Category("Smoke")]
         public void HomePageContentsVerification()
         {
-            HomePage homePage = new HomePage(driver);
-            HomePageLocators homePageLocators = new HomePageLocators();
+            HomePage homePage = new(driver);
+            HomePageLocators locators = new();
 
-            // Verify page text
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text,
-                                  homePageLocators.TranslinkTitle,
-                                  homePageLocators.TranslinkTitleErrorMsg);
+            string pageText = driver.FindElement(By.TagName("body")).Text;
 
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text,
-                                  homePageLocators.TranslinkDescript,
-                                  homePageLocators.TranslinkDescriptErrorMsg);
+            // Verify homepage content
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.TranslinkTitle),
+                    locators.TranslinkTitleErrorMsg);
 
-            // Navigation and URL checks
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.TranslinkDescript),
+                    locators.TranslinkDescriptErrorMsg);
+            });
+
+            // Verify hamburger menu navigation
             homePage.ClickFaresHamMenu();
             homePage.GoBackToHomePage();
 
+            // Verify Transit Alerts navigation
             homePage.GoToTransitAlerts();
             homePage.GoBackToHomePage();
 
+            // Verify Contact Us navigation
             homePage.GoToContactUs();
-            StringAssert.Contains(driver.Url,
-                                  "contact-information",
-                                  "URL should contain 'contact-information'");
+            VerifyPageUrl("contact-information");
             homePage.ClickTranslinkHomePageLogo();
 
+            // Verify Transit Fares navigation
             homePage.GoToFares();
-            StringAssert.Contains(driver.Url,
-                                  "transit-fares",
-                                  "URL should contain 'transit-fares'");
+            VerifyPageUrl("transit-fares");
             homePage.ClickTranslinkHomePageLogo();
 
+            // Verify Rider Guide navigation
             homePage.GoToRiderInfo();
-            StringAssert.Contains(driver.Url,
-                                  "rider-guide",
-                                  "URL should contain 'rider-guide'");
+            VerifyPageUrl("rider-guide");
             homePage.ClickTranslinkHomePageLogo();
 
+            // Verify Schedules and Maps navigation
             homePage.GoToSchedules();
-            StringAssert.Contains(driver.Url,
-                                  "schedules-and-maps",
-                                  "URL should contain 'schedules-and-maps'");
+            VerifyPageUrl("schedules-and-maps");
         }
 
+        private void VerifyPageUrl(string expectedUrl)
+        {
+            Assert.That(
+                driver.Url,
+                Does.Contain(expectedUrl),
+                $"URL should contain '{expectedUrl}'.");
+        }
     }
 }

@@ -1,82 +1,89 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Threading; 
+﻿using System.Threading;
 using NUnit.Framework;
-using NUnit.Framework.Interfaces;
 using OpenQA.Selenium;
 using TranslinkSite.Pages;
 using TranslinkSite.Locators;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace TranslinkSite.TestCases
 {
+    [TestFixture]
+    [Parallelizable(ParallelScope.All)]
+    [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
     public class NextBusTest : UITestFixture
     {
-        //string busrouteST; 
-        //Next Bus ~ "NB"
-        //Goes directly to next bus link. Does not use next bus feature on homepage 
-        [TestCase("r6", "Scott Road Station"), Category("Smoke")]
+        [TestCase("r6", "Scott Road Station", Category = "Smoke")]
         [TestCase("99", "UBC")]
         [TestCase("351", "Bridgeport")]
         public void NextBusRouteInput(string busRoute, string routeDirection)
         {
             NextBusPage nextBusPage = new(driver);
-            NextBusPageLocators nextBusPageLocators = new();
+            NextBusPageLocators locators = new();
 
             nextBusPage.GoToNextBus();
 
-            // Verify page header
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text,
-                                  nextBusPageLocators.nextBusPageHeader,
-                                  nextBusPageLocators.nextBusPageTitleFailMsg);
+            // Verify Next Bus page has loaded
+            Assert.That(
+                driver.FindElement(By.TagName("body")).Text,
+                Does.Contain(locators.nextBusPageHeader),
+                locators.nextBusPageTitleFailMsg);
 
+            // Search and select bus route
             nextBusPage.EnterBusRoute(busRoute);
-
-        //Optional: uncomment and fix when ready
             nextBusPage.ClickRouteDirection(routeDirection);
-            nextBusPage.ClickMapView("Route"); // observe in Map view
+
+            // Display route in map view
+            nextBusPage.ClickMapView("Route");
+
             Thread.Sleep(5000);
-            StringAssert.Contains(driver.Url, busRoute, $"Incorrect Bus Route displayed. It's not Route {busRoute}");
-            nextBusPage.TakeScreenShotMapView();
+
+            // Verify selected bus route
+            Assert.That(
+                driver.Url,
+                Does.Contain(busRoute).IgnoreCase,
+                $"Incorrect bus route displayed. Expected Route {busRoute}.");
+
+            //nextBusPage.TakeScreenShotMapView();
         }
 
-        [TestCase(), Category("Smoke")]
+        [Test]
+        [Category("Smoke")]
         public void CurrentLocationScreenshot()
         {
             NextBusPage nextBusPage = new(driver);
 
             nextBusPage.GoToNextBus();
             nextBusPage.ClickCurrentLocation();
+
             Thread.Sleep(1000);
 
-            nextBusPage.ClickMapView("GPS"); // observe in Map view
+            // Display current location in map view
+            nextBusPage.ClickMapView("GPS");
             nextBusPage.ScrollPageDirection("down");
+
             Thread.Sleep(3000);
 
-            nextBusPage.TakeScreenShotMapView();
+            //nextBusPage.TakeScreenShotMapView();
         }
 
-        [TestCase("99", "#99 - UBC B-Line"), Category("Smoke")]
-        [TestCase("19", "#19 - Stanley Park")]
-        public void BusSchedulesLookUp(string route, string routeDestination)
+        [TestCase("99", Category = "Smoke")]
+        [TestCase("19")]
+        public void BusSchedulesLookUp(string route)
         {
             NextBusPage nextBusPage = new(driver);
 
+            // Navigate to Bus Schedules
             nextBusPage.ClickSchedules_MapsDropdown();
             nextBusPage.ClickBusOption();
 
-            // URL verification
-            StringAssert.Contains(driver.Url,
-                                  "bus-schedules",
-                                  "Not on Bus Schedules Page");
+            // Verify Bus Schedules page has loaded
+            Assert.That(
+                driver.Url,
+                Does.Contain("bus-schedules"),
+                "Bus Schedules page did not load.");
 
+            // Search for bus route
             nextBusPage.EnterBusRoute(route);
-
-            // Optional: uncomment and fix when ready
-            // nextBusPage.ClickRouteDirection(routeDestination);
         }
-
     }
 }
 

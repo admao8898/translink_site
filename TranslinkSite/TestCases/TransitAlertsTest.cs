@@ -1,129 +1,165 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Threading;
-using System.Threading.Tasks;
 using NUnit.Framework;
 using OpenQA.Selenium;
+using OpenQA.Selenium.Support.UI;
 using TranslinkSite.Pages;
 using TranslinkSite.Locators;
-using Assert = Microsoft.VisualStudio.TestTools.UnitTesting.Assert;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-// as of Dec 1, 2020 alerts is down due to ransomware attack 
-// will pause these tests until further notice 
 namespace TranslinkSite.TestCases
 {
+    [TestFixture]
+    [Parallelizable(ParallelScope.All)]
+    [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
     public class TransitAlertsTest : UITestFixture
     {
-        [TestCase(null, "yes"), Order(1), Category("Smoke")]
-        public void TAlertSignUpEmptyForm(string NameValue, string Randomize)
+        [TestCase(null, "yes", Category = "Smoke")]
+        public void TAlertSignUpEmptyForm(
+            string nameValue,
+            string randomize)
         {
             TransitAlertPage transitAlertPage = new(driver);
-            TransitAlertPageLocators transitAlertPageLocators = new();
+            TransitAlertPageLocators locators = new();
 
             transitAlertPage.GoToTransitAlertPage();
-            Thread.Sleep(2000);
 
-            // Verify page header
-            StringAssert.Contains(driver.FindElement(By.TagName("h1")).Text,
-                                  transitAlertPageLocators.TransitAlertsPageHeader,
-                                  transitAlertPageLocators.signTranAlertHeaderFailMsg);
+            // Verify Transit Alerts page header
+            WebDriverWait wait = new(
+                driver, TimeSpan.FromSeconds(10));
+
+            IWebElement header = wait.Until(d =>
+            {
+                IWebElement element = d.FindElement(By.TagName("h1"));
+
+                return element.Displayed &&
+                       element.Text.Contains(locators.TransitAlertsPageHeader)
+                    ? element
+                    : null;
+            });
+
+            Assert.That(
+                header.Text,
+                Does.Contain(locators.TransitAlertsPageHeader),
+                locators.signTranAlertHeaderFailMsg);
 
             transitAlertPage.GoToTransitAlertSignUpPage();
-            Thread.Sleep(2000);
+            transitAlertPage.EnterFirstName(nameValue, randomize);
+        }
 
-            transitAlertPage.EnterFirstName(NameValue, Randomize);
+        [TestCase(null, "yes")]
+        [TestCase("Jake", "no")]
+        [Ignore("Sign-up form validation requires verification.")]
+        public void TAlertSignUpNameOnly(
+            string nameValue,
+            string randomize)
+        {
+            TransitAlertPage transitAlertPage = new(driver);
+            TransitAlertPageLocators locators = new();
 
-            // StringAssert.Contains(driver.FindElement(By.TagName("body")).Text,
-            //                       transitAlertPageLocators.expectedNameFailMsg,
-            //                       transitAlertPageLocators.nameFailMsgMissing);
-            //
-            // StringAssert.Contains(driver.FindElement(By.TagName("body")).Text,
-            //                       transitAlertPageLocators.expecte
+            transitAlertPage.GoToTransitAlertPage();
+            transitAlertPage.GoToTransitAlertSignUpPage();
 
+            transitAlertPage.EnterFirstName(nameValue, randomize);
+            transitAlertPage.SubmitForm();
 
-            //[TestCase(null, "yes"), Order(2)]
-            //public void TAlertSignUpRandomNameOnly(string NameValue, string Randomize)
-            //{
-            //    //var task = Task.Factory.StartNew(() =>
-            //    //{
-            //    //    TransitAlertPage transitAlertPage = new TransitAlertPage(driver);
+            string pageText = GetPageText();
 
-            //    //    transitAlertPage.GoToSignUpForTransAlert();
-            //    //    transitAlertPage.EnterFirstName(NameValue, Randomize);
-            //    //    Task.Delay(2000).Wait();
+            // Verify required field validation
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    pageText,
+                    Does.Not.Contain(locators.expectedNameFailMsg),
+                    locators.nameFailMsgMissing);
 
-            //    //    transitAlertPage.SubmitForm();
-            //    //    Assert.IsFalse(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPage.expectedNameFailMsg), transitAlertPageLocators.nameFailMsgMissing);
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.expectedEmailFailMsg),
+                    locators.emailFailMsgMissing);
 
-            //    //});
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.expectedPasswordFailMsg),
+                    locators.passwordFailMsgMissing);
 
-            //    TransitAlertPage transitAlertPage = new TransitAlertPage(driver);
-            //    TransitAlertPageLocators transitAlertPageLocators = new();
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.expectedTermsFailMsg),
+                    locators.termsFailMsgMissing);
+            });
+        }
 
-            //    transitAlertPage.GoToTransitAlertPage();
-            //    transitAlertPage.EnterFirstName(NameValue, Randomize);
-            //    Thread.Sleep(2000);
-            //    transitAlertPage.SubmitForm();
+        [TestCase("special_character@$%!.com")]
+        [TestCase("special~#$@sample.com")]
+        [TestCase("234@#$@email3.com")]
+        [Ignore("Email validation requires verification.")]
+        public void TAlertInvalidEmailOnly(string emailValue)
+        {
+            TransitAlertPage transitAlertPage = new(driver);
+            TransitAlertPageLocators locators = new();
 
-            //    //Verify Field Validation and correction message
-            //    Assert.IsFalse(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedNameFailMsg), transitAlertPageLocators.nameFailMsgMissing);
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedEmailFailMsg), transitAlertPageLocators.emailFailMsgMissing);
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPage.expectedPasswordFailMsg), transitAlertPage.passwordFailMsgMissing);
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedTermsFailMsg), transitAlertPage.termsFailMsgMissing);
-            //}
+            transitAlertPage.GoToTransitAlertPage();
+            transitAlertPage.GoToTransitAlertSignUpPage();
 
-            //[TestCase("Jake", "no"), Order(3)]
-            //public void TAlertSignUpNonRandomNameOnly(string NameValue, string Randomize)
-            //{
-            //    TransitAlertPage transitAlertPage = new TransitAlertPage(driver);
-            //    TransitAlertPageLocators transitAlertPageLocators = new();
-            //    transitAlertPage.GoToTransitAlertPage();
-            //    transitAlertPage.EnterFirstName(NameValue, Randomize);
-            //    transitAlertPage.SubmitForm();
+            transitAlertPage.EnterEmail(emailValue);
+            transitAlertPage.SubmitForm();
 
-            //    //Verify Field Validation and correction message 
-            //    Assert.IsFalse(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedNameFailMsg), transitAlertPageLocators.nameFailMsgMissing);
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedEmailFailMsg), transitAlertPageLocators.emailFailMsgMissing);
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPage.expectedPasswordFailMsg), transitAlertPage.passwordFailMsgMissing);
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPage.expectedTermsFailMsg), transitAlertPage.termsFailMsgMissing);
-            //}
+            Assert.That(
+                GetPageText(),
+                Does.Contain(locators.expectedEmailFailMsg),
+                locators.emailFailMsgMissing);
+        }
 
-            //[TestCase("special_character@$%!.com"), Order(4)]
-            ////[TestCase("special~#$@sample.com")]
-            //[TestCase("234@#$@email3.com")]
-            //public void TAlertInvalidEmailOnly(string EmailValue)
-            //{
-            //    TransitAlertPage transitAlertPage = new TransitAlertPage(driver);
-            //    TransitAlertPageLocators transitAlertPageLocators = new();
-            //    transitAlertPage.GoToTransitAlertPage();
-            //    transitAlertPage.EnterEmail(EmailValue);
-            //    transitAlertPage.SubmitForm();
+        [TestCase(
+            "sample88_123@example.com",
+            "Alex",
+            "no",
+            Category = "Smoke")]
+        [Ignore("Sign-up form validation requires verification.")]
+        public void TAlertValidEmailAndName(
+            string emailValue,
+            string nameValue,
+            string randomize)
+        {
+            TransitAlertPage transitAlertPage = new(driver);
+            TransitAlertPageLocators locators = new();
 
-            //    //Verify Field Validation and correction message  
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPage.expectedNameFailMsg), transitAlertPage.nameFailMsgMissing);
-            //    Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedEmailFailMsg), transitAlertPageLocators.emailFailMsgMissing);
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPage.expectedPasswordFailMsg), transitAlertPage.passwordFailMsgMissing);
-            //    //Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPage.expectedTermsFailMsg), transitAlertPage.termsFailMsgMissing);
-            //}
+            transitAlertPage.GoToTransitAlertPage();
+            transitAlertPage.GoToTransitAlertSignUpPage();
 
-            //[TestCase("sample88_123@nonameemail.com", "Alex", "no"), Order(5), Category("Smoke")]
-            //public void TAlertValidEmailAndName(string EmailValue, string NameValue, string Randomize)
-            //{
-            //    TransitAlertPage transitAlertPage = new TransitAlertPage(driver);
-            //    TransitAlertPageLocators transitAlertPageLocators = new();
-            //    transitAlertPage.GoToTransitAlertPage();
-            //    transitAlertPage.EnterFirstName(NameValue, Randomize);
-            //    transitAlertPage.EnterEmail(EmailValue);
-            //    transitAlertPage.SubmitForm();
+            transitAlertPage.EnterFirstName(nameValue, randomize);
+            transitAlertPage.EnterEmail(emailValue);
+            transitAlertPage.SubmitForm();
 
-            //    //Verify Field Validation and correction message  
-            //    Assert.IsFalse(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedNameFailMsg), transitAlertPageLocators.nameFailMsgMissing);
-            //    Assert.IsFalse(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedEmailFailMsg), transitAlertPageLocators.emailFailMsgMissing);
-            //    Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedPasswordFailMsg), transitAlertPageLocators.passwordFailMsgMissing);
-            //    Assert.Contains(driver.FindElement(By.TagName("body")).Text.Contains(transitAlertPageLocators.expectedTermsFailMsg), transitAlertPageLocators.termsFailMsgMissing);
-            //}
+            string pageText = GetPageText();
+
+            // Verify required field validation
+            Assert.Multiple(() =>
+            {
+                Assert.That(
+                    pageText,
+                    Does.Not.Contain(locators.expectedNameFailMsg),
+                    locators.nameFailMsgMissing);
+
+                Assert.That(
+                    pageText,
+                    Does.Not.Contain(locators.expectedEmailFailMsg),
+                    locators.emailFailMsgMissing);
+
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.expectedPasswordFailMsg),
+                    locators.passwordFailMsgMissing);
+
+                Assert.That(
+                    pageText,
+                    Does.Contain(locators.expectedTermsFailMsg),
+                    locators.termsFailMsgMissing);
+            });
+        }
+
+        private string GetPageText()
+        {
+            return driver.FindElement(By.TagName("body")).Text;
         }
     }
 }

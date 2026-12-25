@@ -59,10 +59,10 @@ namespace TranslinkSite.Pages
         public void VerifyTopicDropdownOptions()
         {
             string[] dropList;
-            DropdownListVerifier DropdownListVerify = new DropdownListVerifier();
+            DropdownListVerifier DropdownListVerify = new();
 
             var topicDropList = ImportSheet("LiveChatDropValues.xlsx");
-            dropList = topicDropList.Rows.OfType<DataRow>().Select(k => k[0].ToString()).ToArray();
+            dropList = [.. topicDropList.Rows.OfType<DataRow>().Select(k => k[0].ToString())];
  
             DropdownListVerify.VerifiyDropdownValues(driver, driver.FindElement(TopicDropdown), dropList);
         }

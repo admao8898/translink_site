@@ -1,15 +1,11 @@
-﻿using NUnit.Framework;
-using OpenQA.Selenium;
-using OpenQA.Selenium.Interactions;
-using OpenQA.Selenium.Support.UI;
-using System;
-using System.Collections.Generic;
+﻿using System;
 using System.Linq;
+using OpenQA.Selenium;
+using OpenQA.Selenium.Support.UI;
 using TranslinkSite.HelperFunctions;
-using TranslinkSite.Locators; 
+using TranslinkSite.Locators;
 using static TranslinkSite.HelperFunctions.DateTimeGenerator;
 using static TranslinkSite.HelperFunctions.RandomCharGenerator;
-using NUnit.Framework.Interfaces;
 
 namespace TranslinkSite.Pages
 {
@@ -17,357 +13,370 @@ namespace TranslinkSite.Pages
     {
         private readonly IWebDriver driver;
         private readonly WebDriverWait wait;
+        private readonly IJavaScriptExecutor js;
 
-        public FeedbackPage(IWebDriver drv)
+        public FeedbackPage(IWebDriver driver)
         {
-            driver = drv;
-            wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
+            this.driver = driver;
+            wait = new(driver, TimeSpan.FromSeconds(10));
+            js = (IJavaScriptExecutor)driver;
+
+            wait.IgnoreExceptionTypes(
+                typeof(StaleElementReferenceException));
         }
 
         public void ClickContactLink()
         {
-            if (driver.FindElement(FeedbackPageLocators.HamburgerMenuButton).Displayed)
+            IWebElement hamburgerMenu = driver.FindElements(
+                FeedbackPageLocators.HamburgerMenuButton)
+                .FirstOrDefault(element => element.Displayed);
+
+            if (hamburgerMenu != null)
             {
-                driver.FindElement(FeedbackPageLocators.HamburgerMenuButton).Click();
-                ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.ContactUs));
+                hamburgerMenu.Click();
+                JavaScriptClick(FeedbackPageLocators.ContactUs);
                 return;
             }
 
-            else
-            {
-                driver.FindElement(FeedbackPageLocators.ContactUs).Click();
-            }
+            ClickElement(FeedbackPageLocators.ContactUs);
         }
 
         public void GoToFeedbackLink()
         {
-            ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.CustomerFeedbackLink));
-            driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
+            JavaScriptClick(
+                FeedbackPageLocators.CustomerFeedbackLink);
         }
 
         public void GoToFeedbackSiteURL()
         {
-            FeedbackPageLocators feedBackPageLocators = new();
-            driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-            driver.Navigate().GoToUrl(feedBackPageLocators.feedbackURL);
+            FeedbackPageLocators locators = new();
+
+            driver.Navigate().GoToUrl(locators.feedbackURL);
         }
-        
+
         public void ClickShareYourThoughtsLink()
         {
-            ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.ShareYourThoughtsLink));
+            JavaScriptClick(
+                FeedbackPageLocators.ShareYourThoughtsLink);
         }
 
         public void ClickDropdownSelector()
         {
-            driver.FindElement(FeedbackPageLocators.FBTypeDropdownSelector).Click();
+            ClickElement(
+                FeedbackPageLocators.FBTypeDropdownSelector);
         }
 
         public void VerifyAllDropdownOptions(string[] dropdownList)
         {
-            DropdownListVerifier DropdownListVerify = new();
-            DropdownListVerify.VerifiyDropdownValues(driver, driver.FindElement(FeedbackPageLocators.FBTypeDropdownSelector), dropdownList);
+            DropdownListVerifier verifier = new();
+
+            verifier.VerifiyDropdownValues(
+                driver,
+                WaitForClickableElement(
+                    FeedbackPageLocators.FBTypeDropdownSelector),
+                dropdownList);
         }
 
         public void SelectTypeofFeedback(string type)
         {
-            new SelectElement(driver.FindElement(FeedbackPageLocators.FBTypeDropdownSelector)).SelectByText(type);
+            SelectElement dropdown = new(
+                WaitForClickableElement(
+                    FeedbackPageLocators.FBTypeDropdownSelector));
+
+            dropdown.SelectByText(type);
         }
 
         public void ClickSubmitButton(string type)
         {
-            IJavaScriptExecutor jse = (IJavaScriptExecutor)driver;
+            By locator = GetFeedbackLocator(
+                type,
+                FeedbackPageLocators.BusFeedbackSubmitButton,
+                FeedbackPageLocators.SkyTrainFeedbackSubmitButton);
 
-            if (type == "Bus")
-            {
-                jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.BusFeedbackSubmitButton));
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-                return;
-            }
-
-            if (type == "SkyTrain")
-            {
-                jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.SkyTrainFeedbackSubmitButton));
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-                return;
-            }
-
-            else
-            {
-                throw new Exception("Error: Please Include Feedback Type Value of either: Bus or SkyTrain");
-            }
+            JavaScriptClick(locator);
         }
 
-        public void EnterSkytrainLine(string Line)
+        public void EnterSkytrainLine(string line)
         {
-            switch (Line)
+            By locator = line switch
             {
-                case "CanLine":
-                    driver.FindElement(FeedbackPageLocators.CanLineButton).Click();
-                    break;
+                "CanLine" => FeedbackPageLocators.CanLineButton,
+                "ExpoLine" => FeedbackPageLocators.ExpoLineButton,
+                "MillLine" => FeedbackPageLocators.MillLineButton,
+                "DoNotKnow" => FeedbackPageLocators.DoNotKnowButton,
 
-                case "ExpoLine":
-                    driver.FindElement(FeedbackPageLocators.ExpoLineButton).Click();
-                    break;
+                _ => throw new ArgumentException(
+                    $"Invalid SkyTrain line: {line}",
+                    nameof(line))
+            };
 
-                case "MillLine":
-                    driver.FindElement(FeedbackPageLocators.MillLineButton).Click();
-                    break;
-
-                case "DoNotKnow":
-                    driver.FindElement(FeedbackPageLocators.DoNotKnowButton).Click();
-                    break;
-
-                default:
-                    throw new System.ArgumentException("Parameter must either be CanLine or ExpoLine or MillLine or DoNotKnow", "Skytrain Line Type");
-            }
+            ClickElement(locator);
         }
 
-        public void ClickSkytrainLineDirection(string skytrainLineDirection)
+        public void ClickSkytrainLineDirection(
+            string skytrainLineDirection)
         {
-            IJavaScriptExecutor jse = (IJavaScriptExecutor)driver;
-
-            switch (skytrainLineDirection)
+            By locator = skytrainLineDirection switch
             {
-                case "CanLineWaterfront":
-                    jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.CanLineWaterfrontRadioButton));
-                    break;
+                "CanLineWaterfront" =>
+                    FeedbackPageLocators.CanLineWaterfrontRadioButton,
 
-                case "CanLineRichmond":
-                    jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.CanLineRichmondRadioButton));
-                    break;
+                "CanLineRichmond" =>
+                    FeedbackPageLocators.CanLineRichmondRadioButton,
 
-                case "CanLineYVR":
-                    jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.CanLineAirportRadioButton));
-                    break;
+                "CanLineYVR" =>
+                    FeedbackPageLocators.CanLineAirportRadioButton,
 
-                case "CanLineDoNotKnow":
-                    jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.CanLineDoNotKnowRadioButton));
-                    break;
+                "CanLineDoNotKnow" =>
+                    FeedbackPageLocators.CanLineDoNotKnowRadioButton,
 
-                case "ExpLineKingGeorge":
-                    jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.ExpLineKGRadioButton));
-                    break;
+                "ExpLineKingGeorge" =>
+                    FeedbackPageLocators.ExpLineKGRadioButton,
 
-                case "ExpLineProWayUni":
-                    jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.ExpLinePWURadioButton));
-                    break;
+                "ExpLineProWayUni" =>
+                    FeedbackPageLocators.ExpLinePWURadioButton,
 
-                case "ExpLineWaterfront":
-                    jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.ExpLineWaterfrontRadioButton));
-                    break;
+                "ExpLineWaterfront" =>
+                    FeedbackPageLocators.ExpLineWaterfrontRadioButton,
 
-                case "ExpLineDoNotKnow":
-                    jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.ExpLineWaterfrontRadioButton));
-                    break;
+                "ExpLineDoNotKnow" =>
+                    FeedbackPageLocators.ExpLineWaterfrontRadioButton,
 
-                default:
-                    throw new System.ArgumentException("Parameter must be a valid Skytrain Line Direction", "Skytrain Line Direction Type");
-            }
+                _ => throw new ArgumentException(
+                    $"Invalid SkyTrain direction: {skytrainLineDirection}",
+                    nameof(skytrainLineDirection))
+            };
 
-            driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
+            JavaScriptClick(locator);
         }
 
-        public void SelectSkyTrainStation(string skytrainLineDirection, string station)
+        public void SelectSkyTrainStation(
+            string skytrainLineDirection,
+            string station)
         {
-            IJavaScriptExecutor jse = (IJavaScriptExecutor)driver;
-
-            switch (skytrainLineDirection)
+            By locator = skytrainLineDirection switch
             {
-                //new SelectElement(driver.FindElement(SkytrainStationDropdownSelector)).SelectByText(station);
-                //Need JSE b/c element not interactable 
-                //https://stackoverflow.com/questions/46022541/select-element-from-dropdown-by-visible-text-using-javascript-executor
+                "CanLineWaterfront" =>
+                    FeedbackPageLocators.CanLineWaterfrontDropdownSelector,
 
-                case "CanLineWaterfront":
-                    jse.ExecuteScript("var select = arguments[0]; for(var i = 0; i < select.options.length; i++){ if(select.options[i].text == arguments[1]){ select.options[i].selected = true; } }", driver.FindElement(FeedbackPageLocators.CanLineWaterfrontDropdownSelector), station);
-                    break;
+                "CanLineRichmond" =>
+                    FeedbackPageLocators.CanLineRichmondDropdownSelector,
 
-                case "CanLineRichmond":
-                    jse.ExecuteScript("var select = arguments[0]; for(var i = 0; i < select.options.length; i++){ if(select.options[i].text == arguments[1]){ select.options[i].selected = true; } }", driver.FindElement(FeedbackPageLocators.CanLineRichmondDropdownSelector), station);
-                    break;
+                "CanLineYVR" =>
+                    FeedbackPageLocators.CanLineAirportRadioButtonDropdownSelector,
 
-                case "CanLineYVR":
-                    jse.ExecuteScript("var select = arguments[0]; for(var i = 0; i < select.options.length; i++){ if(select.options[i].text == arguments[1]){ select.options[i].selected = true; } }", driver.FindElement(FeedbackPageLocators.CanLineAirportRadioButtonDropdownSelector), station);
-                    break;
-            
-                case "ExpLineKingGeorge":
-                    jse.ExecuteScript("var select = arguments[0]; for(var i = 0; i < select.options.length; i++){ if(select.options[i].text == arguments[1]){ select.options[i].selected = true; } }", driver.FindElement(FeedbackPageLocators.ExpLineKGDropdownSelector), station);
-                    break;
+                "ExpLineKingGeorge" =>
+                    FeedbackPageLocators.ExpLineKGDropdownSelector,
 
-                case "ExpLineProWayUni":
-                    jse.ExecuteScript("var select = arguments[0]; for(var i = 0; i < select.options.length; i++){ if(select.options[i].text == arguments[1]){ select.options[i].selected = true; } }", driver.FindElement(FeedbackPageLocators.ExpLinePWURadioDropdownSelector), station);
-                    break;
+                "ExpLineProWayUni" =>
+                    FeedbackPageLocators.ExpLinePWURadioDropdownSelector,
 
-                case "ExpLineWaterfront":
-                    jse.ExecuteScript("var select = arguments[0]; for(var i = 0; i < select.options.length; i++){ if(select.options[i].text == arguments[1]){ select.options[i].selected = true; } }", driver.FindElement(FeedbackPageLocators.ExpLineWaterfrontDropdownSelector), station);
-                    break;
+                "ExpLineWaterfront" =>
+                    FeedbackPageLocators.ExpLineWaterfrontDropdownSelector,
 
-                default:
-                    throw new System.ArgumentException("Parameter must be a valid Skytrain Line Direction with Corresponding Station", "Skytrain Line Direction Station Type");
-            }
+                _ => throw new ArgumentException(
+                    $"Invalid SkyTrain station direction: {skytrainLineDirection}",
+                    nameof(skytrainLineDirection))
+            };
 
-            driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
+            SelectDropdownOptionByJavaScript(locator, station);
         }
 
         public void EnterRouteNumber(string routeNumber)
         {
-            driver.FindElement(FeedbackPageLocators.RouteNumberField).SendKeys(routeNumber); 
+            EnterText(
+                FeedbackPageLocators.RouteNumberField,
+                routeNumber);
         }
 
         public void EnterFirstName(string nameType, string type)
         {
-            if (type == "Bus")
-            {
-                if (nameType == "random")
-                {
-                    driver.FindElement(FeedbackPageLocators.BusFirstNameField).SendKeys(RandomWordGenerator(8, nameType)); 
-                    return; 
-                }
+            By locator = GetFeedbackLocator(
+                type,
+                FeedbackPageLocators.BusFirstNameField,
+                FeedbackPageLocators.STFirstNameField);
 
-                else
-                {
-                    driver.FindElement(FeedbackPageLocators.BusFirstNameField).SendKeys(RandomWordGenerator(2, nameType));
-                    return; 
-                }               
-            }
+            int nameLength = nameType == "random" ? 8 : 2;
 
-            if (type == "SkyTrain")
-            {
-                if (nameType == "random")
-                {
-                    driver.FindElement(FeedbackPageLocators.STFirstNameField).SendKeys(RandomWordGenerator(8, nameType));
-                    return;
-                }
-
-                else
-                {
-                    driver.FindElement(FeedbackPageLocators.STFirstNameField).SendKeys(RandomWordGenerator(2, nameType));
-                    return;
-                }
-            }
-
-            else
-            {
-                throw new System.ArgumentException("Parameter must either be Bus or SkyTrain", "Feedback Type");
-            }
+            EnterText(
+                locator,
+                RandomWordGenerator(nameLength, nameType));
         }
 
         public void EnterIncidentDate(string date, string type)
         {
-            if (type == "Bus")
-            {
-                //string selectedDate = SystemDate(date); 
-                driver.FindElement(FeedbackPageLocators.BusIncidentDateField).SendKeys(SystemDate(date)); //Call DateTimeGenerator 
-                return; 
-            }
+            By locator = GetFeedbackLocator(
+                type,
+                FeedbackPageLocators.BusIncidentDateField,
+                FeedbackPageLocators.STIncidentDateField);
 
-            if (type == "SkyTrain")
-            {
-                driver.FindElement(FeedbackPageLocators.STIncidentDateField).SendKeys(SystemDate(date)); //Call DateTimeGenerator 
-                return;
-            }
-
-            else
-            {
-                throw new System.ArgumentException("Parameter must either be Bus or SkyTrain", "Feedback Type");
-            }
+            EnterText(locator, SystemDate(date));
         }
 
         public void EnterIncidentTime(string time, string type)
         {
-            if (type == "Bus")
-            {
-                driver.FindElement(FeedbackPageLocators.BusIncidentTimeField).SendKeys(SystemTime(time));
-                return; 
-            }
+            By locator = GetFeedbackLocator(
+                type,
+                FeedbackPageLocators.BusIncidentTimeField,
+                FeedbackPageLocators.STIncidentTimeField);
 
-            if (type == "SkyTrain")
-            {
-                driver.FindElement(FeedbackPageLocators.STIncidentTimeField).SendKeys(SystemTime(time));
-                return; 
-            }
-
-            else
-            {
-                throw new System.ArgumentException("Parameter must either be Bus or SkyTrain", "Feedback Type");
-            }
+            EnterText(locator, SystemTime(time));
         }
 
         public void EnterPhoneNumber(string phoneNumber, string type)
         {
-            if (type == "Bus")
-            {
-                driver.FindElement(FeedbackPageLocators.BusPhoneNumberField).SendKeys(phoneNumber);
-                return;
-            }
+            By locator = GetFeedbackLocator(
+                type,
+                FeedbackPageLocators.BusPhoneNumberField,
+                FeedbackPageLocators.STPhoneNumberField);
 
-            if (type == "SkyTrain")
-            {
-                driver.FindElement(FeedbackPageLocators.STPhoneNumberField).SendKeys(phoneNumber);
-                return;
-            }
-
-            else
-            {
-                throw new System.ArgumentException("Parameter must either be Bus or SkyTrain", "Feedback Type");
-            }
+            EnterText(locator, phoneNumber);
         }
-        // add skytrain
+
         public void EnterResponseChoice(string choice, string type)
         {
-            IJavaScriptExecutor jse = (IJavaScriptExecutor)driver;
-
-            if (choice == "yes" && type == "Bus")
+            By locator = (type, choice) switch
             {
-                jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.BusCustRepResponseYesButton));
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-                return;
-            }
+                ("Bus", "yes") =>
+                    FeedbackPageLocators.BusCustRepResponseYesButton,
 
-            if (choice == "no" && type == "Bus")
-            {
-                jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.BusCustRepResponseNoButton));
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-                return;
-            }
+                ("Bus", "no") =>
+                    FeedbackPageLocators.BusCustRepResponseNoButton,
 
-            if (choice == "yes" && type == "SkyTrain")
-            {
-                jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.STCustRepResponseYesButton));
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-                return;
-            }
+                ("SkyTrain", "yes") =>
+                    FeedbackPageLocators.STCustRepResponseYesButton,
 
-            if (choice == "no" && type == "SkyTrain")
-            {
-                jse.ExecuteScript("arguments[0].click()", driver.FindElement(FeedbackPageLocators.STCustRepResponseNoButton));
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-                return;
-            }
+                ("SkyTrain", "no") =>
+                    FeedbackPageLocators.STCustRepResponseNoButton,
 
-            if (choice != "no" || choice != "yes" || type != "Bus" || type != "SkyTrain" )
-            {
-                throw new Exception("Error: Please Include Response Value of either: yes or no AND Feedback Value of either: " +
-                    "Bus or Skytrain");
-            }
+                _ => throw new ArgumentException(
+                    $"Invalid feedback type or response: {type}, {choice}")
+            };
+
+            JavaScriptClick(locator);
         }
 
         public void TakeScreenShotForm()
         {
-            if (TestContext.CurrentContext.Result.Outcome != ResultState.Success)
-            {
-                TakeScreenShot takeScreenShot = new TakeScreenShot();
-                takeScreenShot.GetRegularScreenshot(driver);
-            }
+            TakeScreenShot takeScreenShot = new();
 
-            else
-            {
-            }
+            takeScreenShot.GetRegularScreenshot(driver);
         }
+
         public void HightlightText(string highLightColour)
         {
-            TextHighLightJS HighLighter = new TextHighLightJS();
-            HighLighter.HighlightElement(driver, driver.FindElement(FeedbackPageLocators.CustomerFeedbackTitle), highLightColour);
+            TextHighLightJS highlighter = new();
+
+            highlighter.HighlightElement(
+                driver,
+                WaitForClickableElement(
+                    FeedbackPageLocators.CustomerFeedbackTitle),
+                highLightColour);
+        }
+
+        // Helper methods
+
+        private By GetFeedbackLocator(
+            string type,
+            By busLocator,
+            By skyTrainLocator)
+        {
+            return type switch
+            {
+                "Bus" => busLocator,
+                "SkyTrain" => skyTrainLocator,
+
+                _ => throw new ArgumentException(
+                    $"Invalid feedback type: {type}. " +
+                    "Expected Bus or SkyTrain.",
+                    nameof(type))
+            };
+        }
+
+        private IWebElement WaitForClickableElement(By locator)
+        {
+            return wait.Until(d =>
+            {
+                IWebElement element = d.FindElement(locator);
+
+                return element.Displayed && element.Enabled
+                    ? element
+                    : null;
+            });
+        }
+
+        private void ClickElement(By locator)
+        {
+            wait.Until(d =>
+            {
+                IWebElement element = d.FindElement(locator);
+
+                if (!element.Displayed || !element.Enabled)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    element.Click();
+                    return true;
+                }
+                catch (ElementClickInterceptedException)
+                {
+                    return false;
+                }
+            });
+        }
+
+        private void EnterText(By locator, string value)
+        {
+            WaitForClickableElement(locator).SendKeys(value);
+        }
+
+        private void JavaScriptClick(By locator)
+        {
+            wait.Until(d =>
+            {
+                IWebElement element = d.FindElement(locator);
+
+                js.ExecuteScript(
+                    "arguments[0].click();", element);
+
+                return true;
+            });
+        }
+
+        private void SelectDropdownOptionByJavaScript(
+            By locator,
+            string optionText)
+        {
+            wait.Until(d =>
+            {
+                IWebElement dropdown = d.FindElement(locator);
+
+                return (bool)js.ExecuteScript(
+                    """
+                    const select = arguments[0];
+                    const option = Array.from(select.options)
+                        .find(option => option.text === arguments[1]);
+
+                    if (!option) {
+                        return false;
+                    }
+
+                    select.value = option.value;
+
+                    select.dispatchEvent(
+                        new Event('input', { bubbles: true }));
+
+                    select.dispatchEvent(
+                        new Event('change', { bubbles: true }));
+
+                    return true;
+                    """,
+                    dropdown,
+                    optionText);
+            });
         }
     }
-
 }

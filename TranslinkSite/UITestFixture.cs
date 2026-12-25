@@ -10,7 +10,7 @@ using TranslinkSite.HelperFunctions;
 using NUnit.Framework.Interfaces;
 
 // This class is configure URL for all test cases using inheritance
-namespace TranslinkSite.TestCases
+namespace TranslinkSite
 {
     public class UITestFixture
     {
@@ -161,7 +161,7 @@ namespace TranslinkSite.TestCases
                 try
                 {
                     TakeScreenShot takeScreenShot =
-                        new TakeScreenShot();
+                        new();
 
                     takeScreenShot.GetFailedTestScreenshot(driver);
                 }

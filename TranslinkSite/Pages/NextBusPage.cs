@@ -1,133 +1,145 @@
-﻿using NUnit.Framework;
-using NUnit.Framework.Interfaces;
-using OpenQA.Selenium;
-using OpenQA.Selenium.Interactions;
-using OpenQA.Selenium.Support.UI;
-using System;
+﻿using System;
 using System.Linq;
-using System.Runtime.Intrinsics.X86;
-using System.Threading;
+using OpenQA.Selenium;
+using OpenQA.Selenium.Support.UI;
 using TranslinkSite.HelperFunctions;
 using TranslinkSite.Locators;
 
-
 namespace TranslinkSite.Pages
 {
-    public class NextBusPage
+    public class NextBusPage(IWebDriver driver)
     {
-        //Next Bus ~ "NB"
-        private readonly IWebDriver driver;
-        private readonly WebDriverWait wait;
-        
-        public NextBusPage(IWebDriver drv)
-        {
-            driver = drv;
-            wait = new WebDriverWait(driver, TimeSpan.FromSeconds(30));
-        }
+        private readonly IWebDriver driver = driver;
+        private readonly WebDriverWait wait = new(driver, TimeSpan.FromSeconds(30));
 
         public void GoToNextBus()
         {
-            NextBusPageLocators nextBusPageLocators = new();
-            driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-            driver.Navigate().GoToUrl(nextBusPageLocators.nextBusURL);
+            NextBusPageLocators locators = new();
+
+            driver.Navigate().GoToUrl(locators.nextBusURL);
         }
 
         public void EnterBusRoute(string busRoute)
         {
-            if(driver.Url.Contains("bus-schedules"))
+            if (driver.Url.Contains("bus-schedules"))
             {
-                wait.Until(SeleniumExtras.WaitHelpers.ExpectedConditions.ElementIsVisible(NextBusPageLocators.FindScheduleSearchBox));
-                driver.FindElement(NextBusPageLocators.FindScheduleSearchBox).SendKeys(busRoute);
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
-                ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(NextBusPageLocators.FindScheduleButton));
-                driver.FindElement(By.TagName("body")).Click(); //click outside to close any pop-up if it appears
+                IWebElement searchBox = wait.Until(d =>
+                {
+                    IWebElement element = d.FindElement(
+                        NextBusPageLocators.FindScheduleSearchBox);
 
-                //driver.FindElement(NextBusPageLocators.FindScheduleButton).Click();
+                    return element.Displayed && element.Enabled
+                        ? element
+                        : null;
+                });
+
+                searchBox.SendKeys(busRoute);
+
+                IWebElement searchButton = driver.FindElement(
+                    NextBusPageLocators.FindScheduleButton);
+
+                ((IJavaScriptExecutor)driver).ExecuteScript(
+                    "arguments[0].click();", searchButton);
+
+                // Click outside to dismiss any pop-up
+                driver.FindElement(By.TagName("body")).Click();
+
                 return;
             }
 
-            else
-            {
-                driver.FindElement(NextBusPageLocators.NextBusField).SendKeys(busRoute + Keys.Enter);
-                driver.FindElement(NextBusPageLocators.NextBusField).SendKeys(Keys.Enter);
-            }
-                
+            IWebElement nextBusField = driver.FindElement(
+                NextBusPageLocators.NextBusField);
+
+            nextBusField.SendKeys(busRoute + Keys.Enter);
+
+            driver.FindElement(NextBusPageLocators.NextBusField)
+                .SendKeys(Keys.Enter);
         }
 
-        //Using Page Scroll helper functions 
-        //Jan 27, 2024
         public void ScrollPageDirection(string direction)
         {
             PageScroller scroller = new();
-            scroller.ScrollPageBy(driver,direction);
+
+            scroller.ScrollPageBy(driver, direction);
         }
 
         public void ClickCurrentLocation()
         {
-            driver.FindElement(NextBusPageLocators.UseCurrentLocationButton).Click(); 
-
+            driver.FindElement(
+                NextBusPageLocators.UseCurrentLocationButton)
+                .Click();
         }
+
         public void ClickFindBusRoute()
         {
-            ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(NextBusPageLocators.FindNB_Button));
-            //driver.FindElement(FindNB_Button).Click(); 
+            IWebElement findBusButton = driver.FindElement(
+                NextBusPageLocators.FindNB_Button);
+
+            ((IJavaScriptExecutor)driver).ExecuteScript(
+                "arguments[0].click();", findBusButton);
         }
 
         public void TakeScreenShotMapView()
         {
-            if (TestContext.CurrentContext.Result.Outcome != ResultState.Success)
-            {
-                TakeScreenShot takeScreenShot = new();
-                takeScreenShot.GetRegularScreenshot(driver);
-            }
+            TakeScreenShot takeScreenShot = new();
 
-            else
-            {
-            }
+            takeScreenShot.GetRegularScreenshot(driver);
         }
-      
-        public void ClickMapView(string ViewType)
+
+        public void ClickMapView(string viewType)
         {
-           switch (ViewType)
+            By mapViewLocator = viewType switch
             {
-                case "GPS":
-                    driver.FindElement(NextBusPageLocators.NearbyMapView).Click();
-                    break;
-                case "Route":
-                    driver.FindElement(NextBusPageLocators.RouteMapView).Click();
-                    break;
-                default:
-                    break; 
+                "GPS" => NextBusPageLocators.NearbyMapView,
+                "Route" => NextBusPageLocators.RouteMapView,
+
+                _ => throw new ArgumentException(
+                    $"Invalid map view type: {viewType}",
+                    nameof(viewType))
             };
 
-         }
+            driver.FindElement(mapViewLocator).Click();
+        }
 
         public void ClickRouteDirection(string routeDirection)
         {
-            Thread.Sleep(1000);
-            string finalXpath = string.Format(NextBusPageLocators.RouteDirectionOption, routeDirection);
-            driver.FindElement(By.XPath(finalXpath)).Click();
+            string finalXpath = string.Format(
+                NextBusPageLocators.RouteDirectionOption,
+                routeDirection);
+
+            IWebElement routeOption = wait.Until(d =>
+            {
+                IWebElement element = d.FindElement(
+                    By.XPath(finalXpath));
+
+                return element.Displayed && element.Enabled
+                    ? element
+                    : null;
+            });
+
+            routeOption.Click();
         }
 
         public void ClickSchedules_MapsDropdown()
         {
-            if (driver.FindElement(HomePageLocators.HamburgerMenuButton).Displayed)
-            {
-                driver.FindElement(HomePageLocators.HamburgerMenuButton).Click();
-                ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(NextBusPageLocators.Schedules_MapsDropdown));
-                return;
-            }
+            // Open hamburger menu when using mobile view
+            IWebElement hamburgerMenu = driver.FindElements(
+                HomePageLocators.HamburgerMenuButton)
+                .FirstOrDefault(element => element.Displayed);
 
-            else
-            {
-                ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(NextBusPageLocators.Schedules_MapsDropdown));
-            }
+            hamburgerMenu?.Click();
+
+            IWebElement schedulesDropdown = driver.FindElement(
+                NextBusPageLocators.Schedules_MapsDropdown);
+
+            ((IJavaScriptExecutor)driver).ExecuteScript(
+                "arguments[0].click();", schedulesDropdown);
         }
+
         public void ClickBusOption()
         {
-            driver.FindElement(NextBusPageLocators.BusOption).Click();
+            driver.FindElement(NextBusPageLocators.BusOption)
+                .Click();
         }
     }
-
-   
 }

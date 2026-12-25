@@ -9,20 +9,16 @@ using TranslinkSite.Pages;
 
 namespace TranslinkSite.Pages
 {
-    public class SchedulesPage
+    public class SchedulesPage(IWebDriver drv)
     {
-        private readonly IWebDriver driver;
+        private readonly IWebDriver driver = drv;
 
         //siteURL 
         private readonly string SchedulesURL = "https://translink.ca/schedules-and-maps";
 
         //Schedule Type 
         private static readonly By BusSchContainFullScreen = By.XPath("(//*[@href='/schedules-and-maps/bus-schedules'])[2]");
-        private static readonly By BusSchContainMobile = By.XPath("(//*[@href='/schedules-and-maps/bus-schedules'])[1]"); 
-        public SchedulesPage(IWebDriver drv)
-        {
-            driver = drv; 
-        }
+        private static readonly By BusSchContainMobile = By.XPath("(//*[@href='/schedules-and-maps/bus-schedules'])[1]");
 
         public void GoToSchedulesPage()
         {

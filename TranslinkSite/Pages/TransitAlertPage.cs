@@ -1,9 +1,9 @@
-﻿using OpenQA.Selenium;
-using OpenQA.Selenium.Interactions;
+﻿using System;
+using System.Linq;
+using OpenQA.Selenium;
 using OpenQA.Selenium.Support.UI;
-using System;
-using static TranslinkSite.HelperFunctions.RandomCharGenerator;
 using TranslinkSite.Locators;
+using static TranslinkSite.HelperFunctions.RandomCharGenerator;
 
 namespace TranslinkSite.Pages
 {
@@ -11,73 +11,108 @@ namespace TranslinkSite.Pages
     {
         private readonly IWebDriver driver;
         private readonly WebDriverWait wait;
-            
-        public TransitAlertPage(IWebDriver drv)
+        private readonly IJavaScriptExecutor js;
+
+        public TransitAlertPage(IWebDriver driver)
         {
-            driver = drv;
-            wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
+            this.driver = driver;
+            wait = new(driver, TimeSpan.FromSeconds(10));
+            js = (IJavaScriptExecutor)driver;
+
+            wait.IgnoreExceptionTypes(
+                typeof(StaleElementReferenceException));
         }
 
-        //Transit Alerts Login Page 
         public void GoToTransitAlertPage()
         {
-            if (driver.FindElement(HomePageLocators.HamburgerMenuButton).Displayed)
-            {
-                driver.FindElement(HomePageLocators.HamburgerMenuButton).Click();
-                driver.FindElement(TransitAlertPageLocators.TransitAlertsLink).Click();
-                return;
-            }
+            IWebElement hamburgerMenu = driver.FindElements(
+                HomePageLocators.HamburgerMenuButton)
+                .FirstOrDefault(element => element.Displayed);
 
-            else
-            {
-                driver.FindElement(TransitAlertPageLocators.TransitAlertsLink).Click();
-            }
+            hamburgerMenu?.Click();
+
+            WaitForClickableElement(
+                TransitAlertPageLocators.TransitAlertsLink)
+                .Click();
         }
-    
-        //Jan 27, 2024
-        //Sign Up for Transit Alerts Page 
+
         public void GoToTransitAlertSignUpPage()
         {
-            ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(TransitAlertPageLocators.SignUpLink));
+            JavaScriptClick(TransitAlertPageLocators.SignUpLink);
         }
-
 
         public void EnterFirstName(string firstName, string random)
         {
-            IJavaScriptExecutor jse = (IJavaScriptExecutor)driver;
-
-            if (firstName == null && random == "no") // Empty Name Field 
+            if (random != "yes" && random != "no")
             {
-                return; 
+                throw new ArgumentException(
+                    "Random must be either 'yes' or 'no'.",
+                    nameof(random));
             }
 
-            if (firstName == null && random == "yes") // Random Name 
+            string nameValue = firstName;
+
+            if (firstName == null && random == "yes")
             {
-                string nameValue = RandomWordGenerator(5, "random");
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
-                driver.FindElement(TransitAlertPageLocators.NameField).SendKeys(nameValue);
-                return; 
+                nameValue = RandomWordGenerator(5, "random");
             }
 
-            else // All other cases 
+            if (nameValue == null)
             {
-                driver.FindElement(TransitAlertPageLocators.NameField).SendKeys(firstName); 
+                return;
             }
+
+            WaitForClickableElement(
+                TransitAlertPageLocators.NameField)
+                .SendKeys(nameValue);
         }
 
         public void EnterEmail(string email)
         {
-            driver.FindElement(TransitAlertPageLocators.EmailField).SendKeys(email);
+            WaitForClickableElement(
+                TransitAlertPageLocators.EmailField)
+                .SendKeys(email);
         }
 
         public void SubmitForm()
         {
-            driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
-            ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].scrollIntoView(true);", driver.FindElement(TransitAlertPageLocators.SubmitButton));
-            // can also use Actions from selenium.interactions.Actions class
+            JavaScriptClick(TransitAlertPageLocators.SubmitButton);
+        }
 
-            driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(30);
-            ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(TransitAlertPageLocators.SubmitButton));
+        // Helper methods
+
+        private IWebElement WaitForClickableElement(By locator)
+        {
+            return wait.Until(d =>
+            {
+                IWebElement element = d.FindElement(locator);
+
+                return element.Displayed && element.Enabled
+                    ? element
+                    : null;
+            });
+        }
+
+        private void JavaScriptClick(By locator)
+        {
+            wait.Until(d =>
+            {
+                IWebElement element = d.FindElement(locator);
+
+                if (!element.Displayed || !element.Enabled)
+                {
+                    return false;
+                }
+
+                js.ExecuteScript(
+                    "arguments[0].scrollIntoView({block: 'center'});",
+                    element);
+
+                js.ExecuteScript(
+                    "arguments[0].click();", element);
+
+                return true;
+            });
         }
     }
 }

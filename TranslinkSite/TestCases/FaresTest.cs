@@ -1,7 +1,4 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NUnit.Framework;
 using OpenQA.Selenium;
 using TranslinkSite.Pages;
@@ -14,11 +11,11 @@ namespace TranslinkSite.TestCases
         //[TestCase()]
         public void FaresPageVerification()
         {
-            FaresPage farePage = new FaresPage(driver);
+            FaresPage farePage = new(driver);
             farePage.ClickFaresLink();
 
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text,
-                                  "Learn about the fare types, prices, and where to buy.",
+            Assert.That(driver.FindElement(By.TagName("body")).Text,
+                    Does.Contain("Learn about the fare types, prices, and where to buy."), 
                                   "This is Not the Fares Page");
         }
 

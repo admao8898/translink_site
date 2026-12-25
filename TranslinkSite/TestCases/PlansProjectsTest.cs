@@ -1,54 +1,59 @@
-﻿using DocumentFormat.OpenXml.Bibliography;
-using DocumentFormat.OpenXml.InkML;
-using DocumentFormat.OpenXml.Vml;
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using System;
 using NUnit.Framework;
-using NUnit.Framework.Constraints;
 using OpenQA.Selenium;
-using OpenQA.Selenium.DevTools;
-using System;
-using System.Collections.Generic;
-using System.Diagnostics.Metrics;
-using System.Text;
-using System.Threading;
+using OpenQA.Selenium.Support.UI;
 using TranslinkSite.Pages;
-using Assert = Microsoft.VisualStudio.TestTools.UnitTesting.Assert;
 
 namespace TranslinkSite.TestCases
 {
+    [TestFixture]
+    [Parallelizable(ParallelScope.All)]
+    [FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
     public class PlansProjectsTest : UITestFixture
     {
-        [TestCase()]
+        [Test]
         public void PlansProjectPageVerification()
         {
-            PlansProjectsPage plansProjectsPage = new PlansProjectsPage(driver);
-            plansProjectsPage.ClickPlansProjectsLink();
-            Thread.Sleep(2000);
+            PlansProjectsPage plansProjectsPage = new(driver);
 
-            StringAssert.Contains(driver.FindElement(By.TagName("body")).Text,
-                                  "Plans and Projects",
-                                  "The Plans and Projects page did not load correctly.");
+            plansProjectsPage.ClickPlansProjectsLink();
+
+            VerifyPageContent("Plans and Projects");
         }
 
-        //Search Option in Project Search is broken 
-        //[TestCase("Capstan Station"), Category("Smoke")]
-        //[TestCase("Bus Projects")]
-        //[TestCase("Burnaby Mountain Gondola")]
-        //public void DesiredProjectLink(string project)
-        //{
-        //    PlansProjectsPage plansProjectsPage = new PlansProjectsPage(driver);
-        //    plansProjectsPage.ClickPlansProjectsLink();
-        //    Thread.Sleep(2000);
-        //    plansProjectsPage.EnterProjectName(project);
-        //    plansProjectsPage.ClickSearchButton();
-        //    plansProjectsPage.ClickDesiredProject(project);
+        [TestCase("Capstan Station", Category = "Smoke")]
+        [TestCase("Bus Projects")]
+        [TestCase("Burnaby Mountain Gondola")]
+        [Ignore("Project search functionality is currently broken.")]
+        public void DesiredProjectLink(string project)
+        {
+            PlansProjectsPage plansProjectsPage = new(driver);
 
-        //    StringAssert.Contains(driver.FindElement(By.TagName("body")).Text, project,
-        //                          $"The project page for '{project}' did not load correctly.");
+            plansProjectsPage.ClickPlansProjectsLink();
+            VerifyPageContent("Plans and Projects");
 
-        //    Thread.Sleep(3000);
-        //    plansProjectsPage.TakeScreenShot();
-        //}
+            plansProjectsPage.EnterProjectName(project);
+            plansProjectsPage.ClickSearchButton();
+            plansProjectsPage.ClickDesiredProject(project);
 
+            VerifyPageContent(project);
+
+            plansProjectsPage.TakeScreenShot();
+        }
+
+        private void VerifyPageContent(string expectedText)
+        {
+            WebDriverWait wait = new(
+                driver, TimeSpan.FromSeconds(10));
+
+            bool isContentDisplayed = wait.Until(d =>
+                d.FindElement(By.TagName("body"))
+                    .Text.Contains(expectedText));
+
+            Assert.That(
+                isContentDisplayed,
+                Is.True,
+                $"The page containing '{expectedText}' did not load correctly.");
+        }
     }
 }

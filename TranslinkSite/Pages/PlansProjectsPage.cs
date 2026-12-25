@@ -1,13 +1,7 @@
-﻿using NUnit.Framework;
-using NUnit.Framework.Interfaces;
-using OpenQA.Selenium;
-using OpenQA.Selenium.Interactions;
-using OpenQA.Selenium.Support.UI;
-using System;
-using System.Collections.Generic;
-using System.Data;
+﻿using System;
 using System.Linq;
-using System.Threading;
+using OpenQA.Selenium;
+using OpenQA.Selenium.Support.UI;
 using TranslinkSite.HelperFunctions;
 using TranslinkSite.Locators;
 
@@ -18,97 +12,103 @@ namespace TranslinkSite.Pages
         private readonly IWebDriver driver;
         private readonly WebDriverWait wait;
 
-        //methods
-        public PlansProjectsPage(IWebDriver drv)
+        public PlansProjectsPage(IWebDriver driver)
         {
-            driver = drv;
-            wait = new WebDriverWait(driver, TimeSpan.FromSeconds(10));
+            this.driver = driver;
+
+            wait = new(driver, TimeSpan.FromSeconds(10));
+
+            wait.IgnoreExceptionTypes(
+                typeof(StaleElementReferenceException),
+                typeof(ElementClickInterceptedException));
         }
-        
+
         public void ClickPlansProjectsLink()
         {
-            if (driver.FindElement(PlansProjectsPageLocators.HamburgerMenuButton).Displayed)
+            IWebElement hamburgerMenu = driver.FindElements(
+                PlansProjectsPageLocators.HamburgerMenuButton)
+                .FirstOrDefault(element => element.Displayed);
+
+            // Mobile navigation
+            if (hamburgerMenu != null)
             {
-                driver.FindElement(PlansProjectsPageLocators.HamburgerMenuButton).Click();
-                driver.FindElement(PlansProjectsPageLocators.PlansProjectsMobileTab).Click();
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-                driver.FindElement(PlansProjectsPageLocators.HamburgerMenuButton).Click(); // close ham menu
+                hamburgerMenu.Click();
+
+                driver.FindElement(
+                    PlansProjectsPageLocators.PlansProjectsMobileTab)
+                    .Click();
+
+                // Close hamburger menu
+                driver.FindElement(
+                    PlansProjectsPageLocators.HamburgerMenuButton)
+                    .Click();
+
                 return;
             }
-            
-            else
-            {
-                driver.FindElement(PlansProjectsPageLocators.PlansProjectsLink).Click();
-                driver.Manage().Timeouts().ImplicitWait = TimeSpan.FromSeconds(10);
-            }
+
+            // Desktop navigation
+            driver.FindElement(
+                PlansProjectsPageLocators.PlansProjectsLink)
+                .Click();
         }
 
         public void EnterProjectName(string projectName)
         {
-            driver.FindElement(PlansProjectsPageLocators.ProjectSearchField).SendKeys(projectName);
+            IWebElement searchField = WaitForClickableElement(
+                PlansProjectsPageLocators.ProjectSearchField);
+
+            searchField.SendKeys(projectName);
         }
 
         public void ClickSearchButton()
         {
-            //driver.FindElement(SearchButton).Click();
-            ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click()", driver.FindElement(PlansProjectsPageLocators.SearchButton));
+            IWebElement searchButton = WaitForClickableElement(
+                PlansProjectsPageLocators.SearchButton);
 
+            ((IJavaScriptExecutor)driver).ExecuteScript(
+                "arguments[0].click();", searchButton);
         }
 
         public void ClickDesiredProject(string projectName)
         {
-            var locator = By.LinkText(projectName);
+            By locator = By.LinkText(projectName);
 
-            for (int i = 0; i < 3; i++)
+            wait.Until(d =>
             {
-                try
+                IWebElement element = d.FindElement(locator);
+
+                if (!element.Displayed || !element.Enabled)
                 {
-                    // Wait until present & clickable (but do NOT store the WebElement)
-                    wait.Until(SeleniumExtras.WaitHelpers
-                        .ExpectedConditions.ElementIsVisible(locator));
-
-                    // Re-locate a fresh element every retry
-                    var element = driver.FindElement(locator);
-
-                    // Scroll into view to avoid click issues when below the fold
-                    ((IJavaScriptExecutor)driver).ExecuteScript(
-                        "arguments[0].scrollIntoView({block: 'center'});",
-                        element);
-
-                    // Wait briefly for scroll animation/layout
-                    Thread.Sleep(200);
-
-                    // JS click avoids overlay & stale timing issues
-                    ((IJavaScriptExecutor)driver).ExecuteScript("arguments[0].click();", element);
-
-                    return; // SUCCESS
+                    return false;
                 }
-                catch (StaleElementReferenceException)
-                {
-                    // DOM refreshed — retry
-                    Thread.Sleep(150);
-                }
-                catch (ElementClickInterceptedException)
-                {
-                    // Scroll + layout shift — retry
-                    Thread.Sleep(150);
-                }
-            }
 
-            throw new Exception($"Failed to click project '{projectName}'. It may not be visible or the DOM keeps refreshing.");
+                ((IJavaScriptExecutor)d).ExecuteScript(
+                    "arguments[0].scrollIntoView({block:'center'});",
+                    element);
+
+                element.Click();
+
+                return true;
+            });
         }
+
         public void TakeScreenShot()
         {
-            if (TestContext.CurrentContext.Result.Outcome != ResultState.Success)
-            {
-                TakeScreenShot takeScreenShot = new TakeScreenShot();
-                takeScreenShot.GetRegularScreenshot(driver);
-            }
+            TakeScreenShot takeScreenShot = new();
 
-            else
+            takeScreenShot.GetRegularScreenshot(driver);
+        }
+
+        private IWebElement WaitForClickableElement(By locator)
+        {
+            return wait.Until(d =>
             {
-            }
+                IWebElement element = d.FindElement(locator);
+
+                return element.Displayed && element.Enabled
+                    ? element
+                    : null;
+            });
         }
     }
-
 }
